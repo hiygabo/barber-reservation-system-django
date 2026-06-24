@@ -12,6 +12,7 @@ def create_reservation(request):
     schedule_id = data.get('schedule_id')
     name = data.get('client_name')
     phone= data.get('client_phone')
+    receipt = request.FILES.get('receipt_image')
     
     if not all([date, schedule_id, name, phone]):
         return Response({'wrong': 'There arent available barbers on the system'}, status=400)
@@ -45,7 +46,8 @@ def create_reservation(request):
                 date = date,
                 schedule_id = schedule_id,
                 barber= free_barber,
-                state= 'PENDING'
+                state= 'PENDING',
+                receipt_image = receipt
             )
             
             return Response({
@@ -85,7 +87,8 @@ def list_reservation(request):
         'date',
         'schedule__hour',
         'barber__name',
-        'state'
+        'state',
+        'receipt_image'
     ).order_by('-date', '-schedule__hour')
     
     return Response(list(reservations), status=200)

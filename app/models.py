@@ -22,6 +22,7 @@ class Reservation (models.Model):
     schedule = models.ForeignKey(Schedule, on_delete=models.PROTECT)
     barber = models.ForeignKey(Barber, on_delete = models.SET_NULL, null = True, blank= True)
     state = models.CharField(max_length=20, default='PENDING')
+    receipt_image = models.ImageField(upload_to='receipts/', null=True, blank=True)
     
     class Meta:
         unique_together = ['barber', 'date', 'schedule']
