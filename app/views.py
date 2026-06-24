@@ -13,13 +13,13 @@ def create_reservation(request):
     name = data.get('client_name')
     phone= data.get('client_phone')
     
-    if not all([data, schedule_id, name, phone]):
-        return Response({'wrong': 'There arent available barbers on the system'})
+    if not all([date, schedule_id, name, phone]):
+        return Response({'wrong': 'There arent available barbers on the system'}, status=400)
     try:
         with transaction.atomic():
             total_barbers = Barber.objects.filter(active=True).count()
             if total_barbers == 0:
-                return Response({'wrong': 'There arent available barbers on the system'})
+                return Response({'wrong': 'There arent available barbers on the system'}, status=400)
             busy_reservations = Reservation.objects.filter(
                 date=date,
                 schedule_id = schedule_id,
@@ -28,7 +28,7 @@ def create_reservation(request):
             ).count()
             
             if busy_reservations >= total_barbers:
-                return Response({'wrong': 'Sorry, this turn has just ended'})
+                return Response({'wrong': 'Sorry, this turn has just ended'}, status=400)
             
             free_barber = Barber.objects.filter(active=True).exclude(
                 reservation__date=date,
@@ -36,7 +36,7 @@ def create_reservation(request):
                 reservation__state__in=['PENDING', 'ACEPTED']
             ).first()
             if not free_barber:
-                return Response({'wrong': 'Error assigning barber, please try again'})
+                return Response({'wrong': 'Error assigning barber, please try again'}, status=409)
             
             
             new_reservation = Reservation.objects.create(
@@ -55,7 +55,8 @@ def create_reservation(request):
             }, status = 201)
             
     except Exception as e:
-        return Response({'wrong': 'problem with the reservation'})
+        print('Error on bd')
+        return Response({'wrong': f'problem with the reservation: {str(e)}'}, status=500)
     
     
 @api_view(['PATCH'])
@@ -82,11 +83,33 @@ def list_reservation(request):
         'client_name',
         'client_phone',
         'date',
-        'schedule_id',
+        'schedule__hour',
         'barber__name',
         'state'
-    ).order_by('-date', '-schedule_id')
+    ).order_by('-date', '-schedule__hour')
     
     return Response(list(reservations), status=200)
 
-
+@api_view(['GET'])
+def get_available_schedules(request, date_str):
+    total_barbers = Barber.objects.filter(active=True).count()
+    if total_barbers == 0:
+        return Response([])
+    
+    all_schedules = Schedule.objects.all().order_by('hour')
+    available_schedules = []
+    
+    for schedule in all_schedules:
+        busy = Reservation.objects.filter(
+            date=date_str,
+            schedule_id = schedule.id,
+            state__in=['PENDIENTE', 'ACEPTADA']
+        ).count()
+        
+        if busy < total_barbers:
+            available_schedules.append({
+                'id': schedule.id,
+                'hour': schedule.hour.strftime("%H:%M")
+            })
+            
+    return Response(available_schedules, status=200)
